@@ -97,12 +97,26 @@ public sealed class DatabaseServersTests
     [InlineData(DatabaseKind.Redis, ValkeyImage)]
     [InlineData(DatabaseKind.DynamoDb, DynamoImage)]
     [InlineData(DatabaseKind.Cassandra, CassandraImage)]
+    [InlineData(DatabaseKind.Athena, "Athena on loopback")]
+    [InlineData(DatabaseKind.Athena, "Amazon Athena (ATHENA_DEV_*)")]
     [InlineData(DatabaseKind.Netezza, NetezzaImage)]
     [InlineData(DatabaseKind.Postgres, AwsPostgres)]
     [InlineData(DatabaseKind.Postgres, EntraDatabases)]
     public void A_server_is_found_explored_run_and_completed_through_its_driver(DatabaseKind kind, string image)
     {
         Assert.SkipWhen(kind == DatabaseKind.Snowflake, "Snowflake runs only as Snowflake's own service, which no container stands in for, and this run has no account of it");
+        if (kind == DatabaseKind.Athena)
+        {
+            if (image == "Athena on loopback")
+            {
+                Athena();
+            }
+            else
+            {
+                AthenaServer();
+            }
+            return;
+        }
         if (kind == DatabaseKind.Netezza)
         {
             NetezzaServer();
@@ -2162,6 +2176,172 @@ public sealed class DatabaseServersTests
         catch (Exception unready) when (unready is StackExchange.Redis.RedisException or TimeoutException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Athena through its SDK, with two pages of metadata and queries that run, fail or wait for Stop.</summary>
+    private static void Athena()
+    {
+        using StandInAthena aws = new();
+        string? was = Environment.GetEnvironmentVariable(AwsProfiles.EndpointVariable);
+        string folder = TestFolders.Create("database-athena");
+        TestFolders.Write(folder, "Shop.csproj", TestProjects.Console().With("  <ItemGroup>\n    <PackageReference Include=\"AWSSDK.Athena\" Version=\"4.1.100.1\" />\n  </ItemGroup>\n"));
+        TestFolders.Write(folder, "Program.cs", "System.Console.WriteLine(1);");
+        TestFolders.Write(folder, "appsettings.json", """
+            {"ConnectionStrings":{"Orders":"Region=eu-west-1;Database=shop;WorkGroup=reports;Catalog=lake;OutputLocation=s3://reports/results/;AccessKey=AKIDTEST;SecretKey=stand-in-secret"}}
+            """);
+        string home = TestFolders.Create("database-athena-home");
+        TestFolders.Write(home, ".aws/credentials", "[reports]\naws_access_key_id = AKIDREPORTS\naws_secret_access_key = profile-secret\n");
+        string? previousHome = Environment.GetEnvironmentVariable(AwsProfiles.HomeVariable);
+        MainWindow window = Ui.OpenFolder(folder, languageServer: false);
+        try
+        {
+            Environment.SetEnvironmentVariable(AwsProfiles.EndpointVariable, aws.Root);
+            Environment.SetEnvironmentVariable(AwsProfiles.HomeVariable, home);
+            window.ShowToolWindow(ToolWindowIds.Database);
+            Ui.WaitFor(() => window.Database.Discovered && !window.Database.Busy && window.Database.Sources.Any(s => s.Name == "Orders"), () => window.Database.Said.English);
+            Assert.Equal(DatabaseKind.Athena, window.Database.Sources.Single(s => s.Name == "Orders").Kind);
+            foreach (string row in (string[])["Orders", "shop", DatabaseWords.ViewsGroup.Shown])
+            {
+                DatabaseTests.Open(window, row);
+            }
+            Assert.Contains(window.DatabaseExplorer.Rows, r => r.Kind == DatabaseNodeKind.View && r.Title == "totals");
+            foreach (string row in (string[])[DatabaseWords.TablesGroup.Shown, "orders", DatabaseWords.ColumnsGroup.Shown])
+            {
+                DatabaseTests.Open(window, row);
+            }
+            Assert.Equal(["qty", "item", "day"], window.DatabaseExplorer.Rows.Where(r => r.Kind == DatabaseNodeKind.Column).Select(r => r.Title));
+            Assert.All(aws.Asked, request =>
+            {
+                Assert.Contains("Credential=AKIDTEST/", request.Signature, StringComparison.Ordinal);
+                Assert.Contains("/eu-west-1/athena/", request.Signature, StringComparison.Ordinal);
+                Assert.Equal("lake", request.Id);
+            });
+            window.DatabaseExplorer.Choose(window.DatabaseExplorer.Rows.Single(r => r.Kind == DatabaseNodeKind.Table && r.Title == "orders"));
+            Assert.True(window.Perform(AppActions.DatabaseOpenTable));
+            Ui.WaitFor(() => window.EditorArea.Active?.DatabaseTable is { Reading: false, Rows.RowCount: 100 }, () => window.EditorArea.Active?.DatabaseTable?.Said.English ?? "orders");
+            DatabaseTableTab data = window.EditorArea.Active!.DatabaseTable!;
+            Assert.Equal(Refusals.NoRowEdits("Athena").Shown, data.WhyNotEdited?.Shown);
+            Assert.Equal(0L, data.Rows!.Rows[0][0]);
+            Assert.Equal(new DateOnly(2026, 1, 2), data.Rows.Rows[0][2]);
+            Assert.True(window.Perform(AppActions.DatabaseTableNextPage));
+            Ui.WaitFor(() => !data.Reading && data.Rows?.Offset == 100, () => data.Said.English);
+            Assert.Equal(100L, data.Rows!.Rows[0][0]);
+            Assert.True(window.Perform(AppActions.DatabaseTablePreviousPage));
+            Ui.WaitFor(() => !data.Reading && data.Rows?.Offset == 0, () => data.Said.English);
+            Filter(window, "item", DatabaseWords.FilterEqualsChoice.Shown, "tea10000");
+            Ui.WaitFor(() => !data.Reading && data.Rows?.RowCount == 0, () => data.Said.English);
+            Assert.False(data.Rows!.More);
+            Assert.NotNull(data.Rows.About);
+            System.Text.Json.Nodes.JsonNode start = Assert.Single(aws.Asked, r => r.Action == "StartQueryExecution").Body;
+            Assert.Equal("SELECT * FROM \"orders\" LIMIT 10001", start["QueryString"]?.ToString());
+            Assert.Equal("reports", start["WorkGroup"]?.ToString());
+            Assert.Equal("lake", start["QueryExecutionContext"]?["Catalog"]?.ToString());
+            Assert.Equal("shop", start["QueryExecutionContext"]?["Database"]?.ToString());
+            Assert.Equal("s3://reports/results/", start["ResultConfiguration"]?["OutputLocation"]?.ToString());
+
+            SqlConsole console = DatabaseTests.ConsoleOn(window, "Orders");
+            Run(window, "SELECT many");
+            Assert.True(console.Results is [{ Error: null, Sets: [{ More: true, RowCount: SqlConsole.RowLimit }] }], console.Said.English);
+            Assert.Equal(499L, console.Results[0].Sets[0].Rows[^1][0]);
+            Run(window, "SELECT empty");
+            Assert.True(console.Results is [{ Error: null, Sets: [{ RowCount: 0, ColumnCount: 3 }] }], console.Said.English);
+            Run(window, "SELECT typed");
+            DatabaseRows typed = Assert.Single(Assert.Single(console.Results).Sets);
+            Assert.Equal(["a", "a", "price", "active"], typed.Columns);
+            Assert.Equal([null, string.Empty, "123456789012345678901234567890.123", true], Assert.Single(typed.Rows));
+            Run(window, "SHOW TABLES");
+            Assert.Equal("orders", console.Results[0].Sets[0].Rows[0][0]);
+            Run(window, "INSERT INTO orders VALUES (1)");
+            Assert.True(console.Results is [{ Error: null, Affected: 1, Sets.Count: 0 }], console.Said.English);
+            Run(window, "SELECT broken");
+            string why = Assert.Single(console.Results).Error!.English;
+            Assert.Contains("refused", why, StringComparison.Ordinal);
+            Assert.DoesNotContain("stand-in-secret", why, StringComparison.Ordinal);
+            DatabaseTests.Run(window, "SELECT waiting", settle: false);
+            Ui.PumpUntil(() => aws.Asked.Any(r => r.Action == "GetQueryExecution" && r.Id == "pending"), "the query running");
+            Assert.True(window.Perform(AppActions.DatabaseRunStop));
+            Ui.PumpUntil(() => !console.Running, "the query stopped");
+            Assert.Equal(DatabaseWords.Stopped.English, console.Said.English);
+            Assert.Equal(["pending"], aws.Asked.Where(r => r.Action == "StopQueryExecution").Select(r => r.Id).Distinct());
+
+            Replace(window, "SELECT  FROM orders");
+            window.EditorArea.CodeEditor.Selections = SelectionSet.Single("SELECT ".Length);
+            window.KeyTextInput("q");
+            Ui.WaitFor(() => window.Assist.CompletionLabels.Contains("qty"), "the orders' columns");
+            Ui.Press(window, "ESCAPE");
+            window.DatabaseExplorer.Choose(window.DatabaseExplorer.Rows.Single(r => r.Kind == DatabaseNodeKind.Connection && r.Title == "Orders"));
+            Assert.True(window.Perform(AppActions.DatabaseReadOnly));
+            int runs = aws.Asked.Count(r => r.Action == "StartQueryExecution");
+            Run(window, "DELETE FROM orders");
+            Assert.Equal(Refusals.ReadOnlyConnection("Orders").Shown, console.Said.English);
+            Assert.Equal(runs, aws.Asked.Count(r => r.Action == "StartQueryExecution"));
+
+            Assert.True(window.Perform(AppActions.DatabaseAdd));
+            Ui.WaitFor(() => window.OwnedWindows.OfType<DatabaseConnectionDialog>().Any(d => d.IsVisible), "the connection dialog");
+            DatabaseConnectionDialog dialog = window.OwnedWindows.OfType<DatabaseConnectionDialog>().Single(d => d.IsVisible);
+            T Field<T>(string name) where T : Control => dialog.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+            Field<ComboBox>("DatabaseProvider").SelectedIndex = (int)DatabaseKind.Athena;
+            Field<TextBox>("DatabaseConnectionName").Text = "Reports";
+            Field<TextBox>("DatabaseName").Text = "shop";
+            Field<TextBox>("DatabaseHost").Text = "eu-west-1";
+            Field<TextBox>("DatabaseWorkGroup").Text = "reports";
+            Field<TextBox>("DatabaseCatalog").Text = "lake";
+            Field<TextBox>("DatabaseUser").Text = "reports";
+            Ui.ClickButton(dialog, DatabaseWords.TestConnection.Shown);
+            Ui.WaitFor(() => Field<Button>("DatabaseConnectionTest").IsEnabled, "the connection test");
+            Assert.False(Field<TextBlock>("DatabaseConnectionError").IsVisible, Field<TextBlock>("DatabaseConnectionError").Text);
+            Assert.Equal("reports", Assert.Single(aws.Asked, r => r.Action == "GetWorkGroup").Id);
+            Assert.Equal(runs, aws.Asked.Count(r => r.Action == "StartQueryExecution"));
+            Ui.ClickButton(dialog, DatabaseWords.Connect.Shown);
+            Ui.WaitFor(() => !dialog.IsVisible && !window.Database.Busy && window.Database.Sources.Any(s => s.Name == "Reports"), () => window.Database.Said.English);
+            SqlConsole reports = DatabaseTests.ConsoleOn(window, "Reports");
+            Run(window, "SELECT empty");
+            Assert.True(reports.Results is [{ Error: null }], reports.Said.English);
+            (_, _, System.Text.Json.Nodes.JsonNode body, string signature) = aws.Asked.Last(r => r.Action == "StartQueryExecution");
+            Assert.Null(body["ResultConfiguration"]);
+            Assert.Contains("Credential=AKIDREPORTS/", signature, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+            Environment.SetEnvironmentVariable(AwsProfiles.EndpointVariable, was);
+            Environment.SetEnvironmentVariable(AwsProfiles.HomeVariable, previousHome);
+        }
+    }
+
+    /// <summary>One constant query, only against a workgroup and credentials explicitly set aside for this run.
+    /// The workgroup supplies the results location. No credentials go in the fixture or the connection string.</summary>
+    private static void AthenaServer()
+    {
+        string? file = Environment.GetEnvironmentVariable("ATHENA_DEV_CREDENTIALS_FILE");
+        string? profile = Environment.GetEnvironmentVariable("ATHENA_DEV_PROFILE");
+        string? region = Environment.GetEnvironmentVariable("ATHENA_DEV_REGION");
+        string? workgroup = Environment.GetEnvironmentVariable("ATHENA_DEV_WORKGROUP");
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("ATHENA_DEV_ALLOW_QUERY") == "1" && !string.IsNullOrWhiteSpace(file)
+            && !string.IsNullOrWhiteSpace(profile) && !string.IsNullOrWhiteSpace(region) && !string.IsNullOrWhiteSpace(workgroup),
+            "A live Athena SELECT needs ATHENA_DEV_ALLOW_QUERY=1 and ATHENA_DEV_CREDENTIALS_FILE, ATHENA_DEV_PROFILE, ATHENA_DEV_REGION and ATHENA_DEV_WORKGROUP");
+        string folder = TestFolders.Create("database-athena-live");
+        TestFolders.Write(folder, "Shop.csproj", TestProjects.Console());
+        TestFolders.Write(folder, "Program.cs", "System.Console.WriteLine(1);");
+        string? previous = Environment.GetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE");
+        MainWindow window = Ui.OpenFolder(folder, languageServer: false);
+        try
+        {
+            Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", file);
+            window.ShowToolWindow(ToolWindowIds.Database);
+            Ui.WaitFor(() => window.Database.Discovered && !window.Database.Busy, () => window.Database.Said.English);
+            DbConnectionStringBuilder settings = new() { ["Profile"] = profile, ["Region"] = region, ["WorkGroup"] = workgroup };
+            MadeByHand(window, DatabaseKind.Athena, "Reports", settings.ConnectionString);
+            SqlConsole console = DatabaseTests.ConsoleOn(window, "Reports");
+            Run(window, "SELECT 1 AS answer");
+            Assert.True(console.Results is [{ Error: null, Sets: [{ RowCount: 1 }] }], console.Said.English);
+            Assert.Equal("1", console.Results[0].Sets[0].Cell(0, 0));
+        }
+        finally
+        {
+            window.Close();
+            Environment.SetEnvironmentVariable("AWS_SHARED_CREDENTIALS_FILE", previous);
         }
     }
 

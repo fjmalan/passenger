@@ -290,3 +290,96 @@ public sealed class PostgresIamProxy : IDisposable
         return "its signature is not the secret key's";
     }
 }
+
+/// <summary>Athena's JSON API on loopback. The SDK still signs, serializes and pages every request.</summary>
+public sealed class StandInAthena : IDisposable
+{
+    private readonly StandInHttp http;
+    private readonly ConcurrentDictionary<string, int> polls = new();
+
+    public StandInAthena() => http = new StandInHttp(AnswerAsync, keepAlive: true);
+
+    public string Root => http.Root;
+
+    public ConcurrentQueue<(string Action, string Id, JsonNode Body, string Signature)> Asked { get; } = new();
+
+    public void Dispose() => http.Dispose();
+
+    private Task AnswerAsync(StandInHttp.Exchange asked)
+    {
+        Uri uri = new(new Uri(Root), asked.Path);
+        string[] path = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string action = path switch
+        {
+            ["workgroups", "reports"] => "GetWorkGroup",
+            ["data-catalogs", "lake", "databases"] => "ListDatabases",
+            ["data-catalogs", "lake", "databases", "shop", "tables"] => "ListTableMetadata",
+            ["data-catalogs", "lake", "databases", "shop", "tables", "orders"] => "GetTableMetadata",
+            ["query-executions"] => "StartQueryExecution",
+            ["query-executions", _] => "GetQueryExecution",
+            ["query-executions", _, "results"] => "GetQueryResults",
+            ["query-executions", _, "stop"] => "StopQueryExecution",
+            _ => asked.Line,
+        };
+        JsonNode request = asked.Body.Length > 0 ? JsonNode.Parse(asked.Body)! : new JsonObject();
+        string id = path.Length > 1 ? path[1] : string.Empty;
+        Asked.Enqueue((action, id, request, asked.Header("Authorization") ?? string.Empty));
+        System.Collections.Specialized.NameValueCollection query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        string? token = query["NextToken"];
+        object table = new
+        {
+            Name = "orders", TableType = "EXTERNAL_TABLE", Columns = new[] { new { Name = "qty", Type = "bigint" }, new { Name = "item", Type = "string" } },
+            PartitionKeys = new[] { new { Name = "day", Type = "date" } },
+        };
+        object answer = action switch
+        {
+            "GetWorkGroup" => new { WorkGroup = new { Name = "reports", State = "ENABLED" } },
+            "ListDatabases" when token is null => new { DatabaseList = new[] { new { Name = "other" } }, NextToken = "databases" },
+            "ListDatabases" when token == "databases" => new { DatabaseList = new[] { new { Name = "shop" } } },
+            "ListTableMetadata" when token is null => new { TableMetadataList = new[] { new { Name = "totals", TableType = "VIRTUAL_VIEW" } }, NextToken = "tables" },
+            "ListTableMetadata" when token == "tables" => new { TableMetadataList = new[] { table } },
+            "GetTableMetadata" => new { TableMetadata = table },
+            "StartQueryExecution" => new { QueryExecutionId = request["QueryString"]!.GetValue<string>().Trim().TrimEnd(';') switch
+            {
+                "SELECT broken" => "failed", "SELECT waiting" => "pending", "SELECT many" => "many", "SELECT empty" => "empty",
+                "SHOW TABLES" => "show", "SELECT typed" => "typed", "INSERT INTO orders VALUES (1)" => "insert", _ => "preview",
+            } },
+            "GetQueryExecution" => new { QueryExecution = new { QueryExecutionId = id, StatementType = id == "show" ? "UTILITY" : "DML",
+                SubstatementType = id == "insert" ? "INSERT" : "SELECT", Status = new { State = id switch
+                {
+                    "failed" => "FAILED", "pending" => "RUNNING", "preview" when polls.AddOrUpdate(id, 1, (_, was) => was + 1) == 1 => "QUEUED", _ => "SUCCEEDED",
+                }, StateChangeReason = "refused stand-in-secret" } } },
+            "GetQueryResults" => Results(id, token, int.Parse(query["MaxResults"]!, CultureInfo.InvariantCulture)),
+            "StopQueryExecution" => new { },
+            _ => new { Message = $"No answer for {action}" },
+        };
+        return asked.ReplyAsync(200, "application/json", JsonSerializer.Serialize(answer));
+    }
+
+    private static object Results(string id, string? token, int maximum)
+    {
+        static object Row(params string?[] cells) => new { Data = cells.Select(c => c is null ? (object)new { } : new { VarCharValue = c }) };
+        static object Column(string name, string type) => new { Name = name, Label = name, Type = type };
+        static object Set(object[] columns, IEnumerable<object> rows) => new { ResultSetMetadata = new { ColumnInfo = columns }, Rows = rows };
+        if (id == "insert")
+        {
+            return new { UpdateCount = 1, ResultSet = Set([Column("rows", "bigint")], [Row("rows"), Row("1")]) };
+        }
+        if (id == "show")
+        {
+            return new { ResultSet = Set([Column("name", "varchar")], [Row("orders")]) };
+        }
+        if (id == "typed")
+        {
+            return new { ResultSet = Set([Column("a", "varchar"), Column("a", "varchar"), Column("price", "decimal"), Column("active", "boolean")],
+                [Row("a", "a", "price", "active"), Row(null, "", "123456789012345678901234567890.123", "true")]) };
+        }
+        int count = id switch { "many" => 501, "empty" => 0, _ => 10001 };
+        int start = token is null ? 0 : int.Parse(token, CultureInfo.InvariantCulture);
+        int end = Math.Min(count, start + Math.Min(200, maximum) - (token is null ? 1 : 0));
+        List<object> rows = token is null ? [Row("qty", "item", "day")] : [];
+        rows.AddRange(Enumerable.Range(start, end - start).Select(i => Row(i.ToString(CultureInfo.InvariantCulture), $"tea{i}", "2026-01-02")));
+        return new { ResultSet = Set([Column("qty", "bigint"), Column("item", "varchar"), Column("day", "date")], rows),
+            NextToken = end < count ? end.ToString(CultureInfo.InvariantCulture) : null };
+    }
+}

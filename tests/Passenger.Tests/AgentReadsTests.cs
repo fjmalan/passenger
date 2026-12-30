@@ -218,6 +218,7 @@ public sealed class AgentReadsTests
     [AvaloniaTheory]
     [InlineData(DatabaseKind.Redshift, "Host=127.0.0.1;Port=9;Database=shop;Username=agent;Password=made-up;Server Compatibility Mode=Redshift")]
     [InlineData(DatabaseKind.Snowflake, "account=standin;user=agent;password=made-up;db=SHOP;scheme=http;host=127.0.0.1;port=9")]
+    [InlineData(DatabaseKind.Athena, "Region=us-east-1;WorkGroup=primary;Catalog=AwsDataCatalog;Database=shop;Profile=absent")]
     [InlineData(DatabaseKind.Netezza, "Host=127.0.0.1;Port=5480;Database=SHOP;Username=agent;Password=made-up")]
     public void An_agents_query_is_refused_where_no_server_is_known_to_hold_it(DatabaseKind kind, string connection)
     {

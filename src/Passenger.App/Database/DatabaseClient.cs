@@ -38,6 +38,10 @@ internal static partial class DatabaseClient
         {
             await using DbConnection connection = await OpenAsync(source, cancel, transacted: false);
         }
+        else if (source.Engine.Store?.Check is { } check)
+        {
+            await check(source, cancel);
+        }
         else
         {
             await DatabasesAsync(source, cancel);

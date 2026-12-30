@@ -122,6 +122,19 @@ public sealed class DatabaseConnectionDialog : IdeWindow
         Grid databaseRow = Row(fields, DatabaseWords.DatabaseLabel, database, out TextBlock databaseLabel);
         own.Add(databaseRow);
         Grid hostRow = Row(fields, DatabaseWords.HostLabel, host, out TextBlock hostLabel);
+        List<(DatabaseKind Kind, string Key, TextBox Field, Grid Row)> settings = [];
+        foreach (DatabaseEngine engine in DatabaseEngines.All)
+        {
+            foreach ((string key, Words label, Words placeholder) in engine.Settings)
+            {
+                TextBox field = new() { Name = "Database" + key, [ShownWords.PlaceholderTextProperty] = placeholder };
+                if (initial?.Kind == engine.Kind)
+                {
+                    field.Text = DatabaseKinds.Value(initial.ConnectionString, key);
+                }
+                settings.Add((engine.Kind, key, field, Row(fields, label, field)));
+            }
+        }
         Grid portRow = Row(fields, DatabaseWords.PortLabel, port);
         Grid userRow = Row(fields, DatabaseWords.UserLabel, user, out TextBlock userLabel);
         Grid passwordRow = Row(fields, DatabaseWords.PasswordLabel, password, out TextBlock passwordLabel);
@@ -234,6 +247,13 @@ public sealed class DatabaseConnectionDialog : IdeWindow
                     return initial with { Mark = marked, Over = sslChosen ? DatabaseSsl.With(initial.Kind, initial.Over, chosen, keyPassword) : initial.Over, SignIn = cloud };
                 }
                 string written = Build(kind);
+                if (string.IsNullOrWhiteSpace(connection.Text))
+                {
+                    foreach ((_, string key, TextBox field, _) in settings.Where(s => s.Kind == kind))
+                    {
+                        written = DatabaseKinds.With(written, key, field.Text?.Trim() ?? string.Empty);
+                    }
+                }
                 MarkConnection(written);
                 if (kind.Engine.IsFile)
                 {
@@ -754,6 +774,10 @@ public sealed class DatabaseConnectionDialog : IdeWindow
             ShownWords.Set(certificateLabel, TextBlock.TextProperty, kind.Engine.PinsServerCertificate ? DatabaseWords.ServerCertificateLabel : DatabaseWords.CertificateAuthorityLabel);
             ShowSsl();
             ShowTunnel();
+            foreach ((DatabaseKind owner, _, _, Grid row) in settings)
+            {
+                row.IsVisible = !foundOnly && owner == kind;
+            }
             bool account = kind.Engine.ReachedByAccount;
             foreach (Grid row in (Grid[])[hostRow, portRow, userRow, passwordRow])
             {

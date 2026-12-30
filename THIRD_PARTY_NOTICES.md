@@ -51,6 +51,7 @@ dbgshim's musl Linux natives are the container tools' (below), which the app nev
 | `Microsoft.Bcl.HashCode` | the Cosmos DB provider's hashing | MIT | © Microsoft Corporation. All rights reserved. |
 | `StackExchange.Redis` | DB Deck's Redis provider | MIT | 2014 - 2026 Stack Exchange, Inc. |
 | `RESPite` | the Redis provider's protocol reader | MIT | 2025 - 2026 Marc Gravell |
+| `AWSSDK.Athena` | DB Deck's Athena provider | Apache-2.0 | Amazon Web Services |
 | `AWSSDK.DynamoDBv2` | DB Deck's DynamoDB provider | Apache-2.0 | Amazon Web Services |
 | `AWSSDK.RDS`, `AWSSDK.Redshift`, `AWSSDK.RedshiftServerless`, `AWSSDK.SecretsManager` | DB Deck's AWS sign-ins: RDS's IAM tokens, Redshift's credentials and Secrets Manager's secrets | Apache-2.0 | Amazon Web Services |
 | `AWSSDK.SecurityToken`, `AWSSDK.SSO`, `AWSSDK.SSOOIDC` | an AWS profile's assumed role and IAM Identity Center sign-in | Apache-2.0 | Amazon Web Services |

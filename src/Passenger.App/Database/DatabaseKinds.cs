@@ -18,9 +18,9 @@ public static partial class DatabaseKinds
     public static void MarkFound(string connection)
     {
         string written = connection.Trim();
-        if (written.Contains("://", StringComparison.Ordinal))
+        if (written.Contains("://", StringComparison.Ordinal) && Uri.TryCreate(written, UriKind.Absolute, out Uri? address))
         {
-            if (Uri.TryCreate(written, UriKind.Absolute, out Uri? address) && address.UserInfo is { Length: > 0 } info)
+            if (address.UserInfo is { Length: > 0 } info)
             {
                 Containers.ContainerSecrets.Mark(written);
                 string[] user = info.Split(':', 2);

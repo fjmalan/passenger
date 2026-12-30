@@ -285,7 +285,9 @@ public sealed class DatabaseTableTab : IDatabaseTab
         DatabaseSource source = Now;
         DatabaseSchema read = schema ?? await BackgroundWork.Run(() => DatabaseClient.SchemaAsync(source, Table, cancel), cancel);
         (string Column, bool Descending)? order = sort;
-        DatabaseRows page = await FetchAsync(source, read, offset, size, next, order, refresh, cancel);
+        DatabaseRows page = !refresh && rows?.PageOfResult is { } another
+            ? await BackgroundWork.Run(() => another(source, checked((int)offset), cancel, next, order), cancel)
+            : await FetchAsync(source, read, offset, size, next, order, refresh, cancel);
         cancel.ThrowIfCancellationRequested();
         long end = page.Offset + page.RowCount;
         if (refresh || next != filter || total is { } counted && !Fits(page, counted))

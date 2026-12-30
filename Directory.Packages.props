@@ -279,6 +279,7 @@
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" />
     <!-- AWS's SDK, each package at its newest stable release. -->
+    <PackageVersion Include="AWSSDK.Athena" Version="4.1.100.1" />
     <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.100.1" />
     <PackageVersion Include="AWSSDK.RDS" Version="4.1.100.1" />
     <PackageVersion Include="AWSSDK.Redshift" Version="4.1.100.1" />

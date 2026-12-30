@@ -142,6 +142,9 @@ public abstract partial class DatabaseEngine
     /// <summary>Whether it signs in by the system's account (integrated security), in place of a user and password.</summary>
     public virtual bool TakesIntegratedSecurity => false;
 
+    /// <summary>Additional non-secret connection string fields shown for this engine alone.</summary>
+    internal virtual IReadOnlyList<(string Key, Words Label, Words Placeholder)> Settings => [];
+
     public virtual Words HostLabel => DatabaseWords.HostLabel;
 
     public virtual Words? HostPlaceholder => null;

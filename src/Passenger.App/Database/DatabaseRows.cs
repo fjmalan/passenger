@@ -213,6 +213,9 @@ public sealed class DatabaseRows(string[] columns, object?[][] rows, bool more =
     public string[] Columns { get; } = columns;
     public object?[][] Rows { get; } = rows;
     public bool More { get; } = more;
+
+    /// <summary>Where another page can be read from the same result without running a new query. A refresh starts afresh.</summary>
+    internal Func<DatabaseSource, int, CancellationToken, DatabaseFilter?, (string Column, bool Descending)?, Task<DatabaseRows>>? PageOfResult { get; init; }
     public int Affected { get; } = affected;
     public DatabaseSchema? Schema { get; init; }
     public long Offset { get; init; }

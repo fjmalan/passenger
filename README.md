@@ -211,11 +211,18 @@ logs and traces and a run's OpenTelemetry logs and traces show beside its consol
 
 DB Deck is Passenger's database tools: SQLite, PostgreSQL, SQL Server, MySQL and MariaDB, DuckDB, ClickHouse, Snowflake,
 Redshift and IBM Netezza, Azure's databases with Entra ID and AWS's with IAM or Secrets Manager, and Cosmos DB, MongoDB,
-Redis, DynamoDB and Cassandra, each through a driver Passenger carries. It finds the connections your app, its user
+Redis, DynamoDB, Amazon Athena and Cassandra, each through a driver Passenger carries. It finds the connections your app, its user
 secrets and its Compose or Aspire run already use, and connects only when you ask; SQLite and DuckDB, which run inside
 Passenger, reach no file outside your open folder. Browse a schema, write SQL with completion from the live database,
 edit rows in a grid and submit them in one transaction, read explain plans, compare schemas, draw a diagram, and reach a
 database through SSL or an SSH tunnel. The website's [DB Deck page](https://passenger-ide.net/databases) has the rest.
+
+For Amazon Athena, choose the region, workgroup, data catalog and database. Enter an AWS profile (including an IAM
+Identity Center profile) and leave the secret key blank, or leave both fields blank to use the environment or default
+profile. If the workgroup does not manage results or set their location, enter an S3 URI such as `s3://my-bucket/results/`.
+Test Connection checks the workgroup and catalog without running SQL. Opening or refreshing a table runs a query that
+can incur AWS charges. Paging, sorting and filtering reuse that result, limited to the first 10,000 rows. The console
+shows up to 500 rows per statement. Row editing, transactions and agent queries are unavailable for Athena.
 
 For Azure SQL, choose SQL Server and, under Cloud sign-in, Microsoft Entra ID. Connect and Test Connection open your
 browser when you need to sign in, in the tenant your server belongs to, and go on by themselves once you have. Your

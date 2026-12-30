@@ -1483,6 +1483,41 @@ Gravar e Confirmar envia as alterações das tabelas e confirma as transações;
         <target state="translated" state-qualifier="leveraged-mt">Região</target>
         <note>The connection dialog's label: an AWS region.</note>
       </trans-unit>
+      <trans-unit id="AthenaWorkgroup">
+        <source>Workgroup</source>
+        <target state="translated" state-qualifier="leveraged-mt">Grupo de trabalho</target>
+        <note>The connection dialog's label for an Amazon Athena workgroup.</note>
+      </trans-unit>
+      <trans-unit id="AthenaCatalog">
+        <source>Data catalog</source>
+        <target state="translated" state-qualifier="leveraged-mt">Catálogo de dados</target>
+        <note>The connection dialog's label for the Athena catalog whose databases are listed.</note>
+      </trans-unit>
+      <trans-unit id="AthenaOutput">
+        <source>Results in S3</source>
+        <target state="translated" state-qualifier="leveraged-mt">Resultados no S3</target>
+        <note>The connection dialog's label for the S3 URI where Athena writes query results.</note>
+      </trans-unit>
+      <trans-unit id="AthenaOutputHint">
+        <source>Leave blank if the workgroup sets it</source>
+        <target state="translated" state-qualifier="leveraged-mt">Deixe em branco se o grupo de trabalho definir o local</target>
+        <note>Placeholder for the optional Athena query results location.</note>
+      </trans-unit>
+      <trans-unit id="AthenaDisabled">
+        <source>Athena workgroup {name} is disabled</source>
+        <target state="translated" state-qualifier="leveraged-mt">O grupo de trabalho do Athena {name} está desativado</target>
+        <note>Test Connection found that the workgroup does not accept queries.</note>
+      </trans-unit>
+      <trans-unit id="AthenaStopFailed">
+        <source>Athena query {id} may still be running. Stop failed: {reason}</source>
+        <target state="translated" state-qualifier="leveraged-mt">A consulta do Athena {id} ainda pode estar em execução. Falha ao parar: {reason}</target>
+        <note>Stopping the remote execution failed. It may still incur charges.</note>
+      </trans-unit>
+      <trans-unit id="AthenaQueryFailed">
+        <source>Athena query {id} failed: {reason}</source>
+        <target state="translated" state-qualifier="leveraged-mt">Falha na consulta do Athena {id}: {reason}</target>
+        <note>The query execution ID and the reason returned by Athena.</note>
+      </trans-unit>
       <trans-unit id="KeyspaceLabel">
         <source>Keyspace</source>
         <target state="translated" state-qualifier="leveraged-mt">Keyspace</target>

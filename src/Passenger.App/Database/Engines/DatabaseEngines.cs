@@ -6,7 +6,7 @@ public static class DatabaseEngines
     public static IReadOnlyList<DatabaseEngine> All { get; } =
     [
         new SqliteEngine(), new PostgresEngine(), new SqlServerEngine(), new MySqlEngine(), new DuckDbEngine(), new ClickHouseEngine(), new SnowflakeEngine(),
-        new MongoDbEngine(), new CosmosDbEngine(), new RedisEngine(), new DynamoDbEngine(), new CassandraEngine(), new RedshiftEngine(), new NetezzaEngine(),
+        new MongoDbEngine(), new CosmosDbEngine(), new RedisEngine(), new DynamoDbEngine(), new CassandraEngine(), new RedshiftEngine(), new NetezzaEngine(), new AthenaEngine(),
     ];
 
     extension(DatabaseKind kind)

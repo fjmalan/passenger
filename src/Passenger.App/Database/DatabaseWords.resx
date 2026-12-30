@@ -1192,6 +1192,34 @@ Write and Commit submits the tables' changes and commits the transactions; Disca
     <value>Region</value>
     <comment>The connection dialog's label: an AWS region.</comment>
   </data>
+  <data name="AthenaWorkgroup" xml:space="preserve">
+    <value>Workgroup</value>
+    <comment>The connection dialog's label for an Amazon Athena workgroup.</comment>
+  </data>
+  <data name="AthenaCatalog" xml:space="preserve">
+    <value>Data catalog</value>
+    <comment>The connection dialog's label for the Athena catalog whose databases are listed.</comment>
+  </data>
+  <data name="AthenaOutput" xml:space="preserve">
+    <value>Results in S3</value>
+    <comment>The connection dialog's label for the S3 URI where Athena writes query results.</comment>
+  </data>
+  <data name="AthenaOutputHint" xml:space="preserve">
+    <value>Leave blank if the workgroup sets it</value>
+    <comment>Placeholder for the optional Athena query results location.</comment>
+  </data>
+  <data name="AthenaDisabled" xml:space="preserve">
+    <value>Athena workgroup {name} is disabled</value>
+    <comment>Test Connection found that the workgroup does not accept queries.</comment>
+  </data>
+  <data name="AthenaStopFailed" xml:space="preserve">
+    <value>Athena query {id} may still be running. Stop failed: {reason}</value>
+    <comment>Stopping the remote execution failed. It may still incur charges.</comment>
+  </data>
+  <data name="AthenaQueryFailed" xml:space="preserve">
+    <value>Athena query {id} failed: {reason}</value>
+    <comment>The query execution ID and the reason returned by Athena.</comment>
+  </data>
   <data name="KeyspaceLabel" xml:space="preserve">
     <value>Keyspace</value>
     <comment>The connection dialog's label: Cassandra's keyspace.</comment>

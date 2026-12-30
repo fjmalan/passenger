@@ -1483,6 +1483,41 @@ Write and Commit submits the tables' changes and commits the transactions; Disca
         <target state="translated" state-qualifier="leveraged-mt">リージョン</target>
         <note>The connection dialog's label: an AWS region.</note>
       </trans-unit>
+      <trans-unit id="AthenaWorkgroup">
+        <source>Workgroup</source>
+        <target state="translated" state-qualifier="leveraged-mt">ワークグループ</target>
+        <note>The connection dialog's label for an Amazon Athena workgroup.</note>
+      </trans-unit>
+      <trans-unit id="AthenaCatalog">
+        <source>Data catalog</source>
+        <target state="translated" state-qualifier="leveraged-mt">データカタログ</target>
+        <note>The connection dialog's label for the Athena catalog whose databases are listed.</note>
+      </trans-unit>
+      <trans-unit id="AthenaOutput">
+        <source>Results in S3</source>
+        <target state="translated" state-qualifier="leveraged-mt">S3 の結果保存先</target>
+        <note>The connection dialog's label for the S3 URI where Athena writes query results.</note>
+      </trans-unit>
+      <trans-unit id="AthenaOutputHint">
+        <source>Leave blank if the workgroup sets it</source>
+        <target state="translated" state-qualifier="leveraged-mt">ワークグループで設定済みの場合は空欄にします</target>
+        <note>Placeholder for the optional Athena query results location.</note>
+      </trans-unit>
+      <trans-unit id="AthenaDisabled">
+        <source>Athena workgroup {name} is disabled</source>
+        <target state="translated" state-qualifier="leveraged-mt">Athena ワークグループ {name} は無効です</target>
+        <note>Test Connection found that the workgroup does not accept queries.</note>
+      </trans-unit>
+      <trans-unit id="AthenaStopFailed">
+        <source>Athena query {id} may still be running. Stop failed: {reason}</source>
+        <target state="translated" state-qualifier="leveraged-mt">Athena クエリ {id} はまだ実行中の可能性があります。停止に失敗しました: {reason}</target>
+        <note>Stopping the remote execution failed. It may still incur charges.</note>
+      </trans-unit>
+      <trans-unit id="AthenaQueryFailed">
+        <source>Athena query {id} failed: {reason}</source>
+        <target state="translated" state-qualifier="leveraged-mt">Athena クエリ {id} が失敗しました: {reason}</target>
+        <note>The query execution ID and the reason returned by Athena.</note>
+      </trans-unit>
       <trans-unit id="KeyspaceLabel">
         <source>Keyspace</source>
         <target state="translated" state-qualifier="leveraged-mt">キースペース</target>

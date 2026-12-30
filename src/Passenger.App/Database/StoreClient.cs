@@ -4,7 +4,7 @@ namespace Passenger.App.Database;
 
 /// <summary>A store that speaks no SQL as <see cref="DatabaseClient"/> reads, runs and writes it, through the store's own
 /// client: its databases, what each holds, a table's schema and pages, a console's runs, completion's catalogue, and a
-/// table's changes where its rows are edited here (none for Cassandra, which writes by its statements alone).</summary>
+/// table's changes where its rows are edited here, and an optional connection check where listing databases is not enough.</summary>
 internal sealed record StoreClient(
     Func<DatabaseSource, CancellationToken, Task<IReadOnlyList<string>>> Databases,
     Func<DatabaseSource, CancellationToken, Task<IReadOnlyList<(string Schema, IReadOnlyList<DatabaseObject> Objects)>>> Objects,
@@ -12,8 +12,12 @@ internal sealed record StoreClient(
     Func<DatabaseSource, DatabaseSchema, int, CancellationToken, DatabaseFilter?, (string Column, bool Descending)?, Task<DatabaseRows>> Page,
     Func<DatabaseSource, IReadOnlyList<string>, int, Action<SqlResult>, CancellationToken, Task> Run,
     Func<DatabaseSource, CancellationToken, Task<SqlCatalog>> Catalog,
-    Func<DatabaseSource, DatabaseSchema, DatabaseRows, PendingEdits, CancellationToken, Task>? Submit)
+    Func<DatabaseSource, DatabaseSchema, DatabaseRows, PendingEdits, CancellationToken, Task>? Submit,
+    Func<DatabaseSource, CancellationToken, Task>? Check = null)
 {
+    public static readonly StoreClient Athena = new(AthenaClient.DatabasesAsync, AthenaClient.TablesAsync, AthenaClient.SchemaAsync,
+        AthenaClient.PageAsync, AthenaClient.RunAsync, AthenaClient.CatalogAsync, null, AthenaClient.CheckAsync);
+
     public static readonly StoreClient Cassandra = new(CassandraClient.DatabasesAsync, CassandraClient.TablesAsync, CassandraClient.SchemaAsync,
         CassandraClient.PageAsync, CassandraClient.RunAsync, CassandraClient.CatalogAsync, null);
 

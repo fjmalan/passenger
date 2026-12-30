@@ -68,6 +68,7 @@
     <PackageReference Include="MongoDB.Driver" />
     <PackageReference Include="Microsoft.Azure.Cosmos" />
     <PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="AWSSDK.Athena" />
     <PackageReference Include="AWSSDK.DynamoDBv2" />
     <!-- AWS's sign-ins to databases: RDS's IAM tokens, Redshift's credentials, Secrets Manager's secrets, and a profile's
          assumed role and IAM Identity Center sign-in. -->
